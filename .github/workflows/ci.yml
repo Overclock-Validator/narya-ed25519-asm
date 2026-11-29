@@ -105,10 +105,13 @@ jobs:
           RUNNER=tools/run_under_sde.sh
           test-native
       - name: Run a short libFuzzer smoke over the committed corpus
+        env:
+          # See the ASAN_OPTIONS note in c-sanitize-sde.
+          ASAN_OPTIONS: detect_leaks=0
         run: |
           make CLANG=clang fuzz-build
-          timeout 15m "$SDE64" -icx -- ./build/fuzz_verify_strict_x8 \
-            -runs=2000 tests/fuzz/corpus/verify_strict_x8
+          tools/run_under_sde.sh ./build/fuzz_verify_strict_x8 \
+            -detect_leaks=0 -runs=2000 tests/fuzz/corpus/verify_strict_x8
 
   c-sanitize-sde:
     name: C sanitizers under Intel SDE
