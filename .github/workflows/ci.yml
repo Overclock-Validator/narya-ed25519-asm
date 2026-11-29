@@ -53,5 +53,13 @@ jobs:
         run: make check-formal-hygiene
       - name: Build pinned formal project
         uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9 # v1
+        # Build one module at a time. Several modules each need 4 to 10 GiB
+        # (TransposeX86WholeDecoder, X86NatShadow), and Lake otherwise runs
+        # them together, which can exceed a 16 GiB runner when nothing is
+        # cached.
+        env:
+          LEAN_NUM_THREADS: "1"
         with:
           lake-package-directory: formal/lean
+      - name: Check the executable Ed25519 specification against the fixtures
+        run: make check-lean-spec
