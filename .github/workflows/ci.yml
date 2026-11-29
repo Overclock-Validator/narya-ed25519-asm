@@ -53,6 +53,12 @@ jobs:
         run: make check-formal-hygiene
       - name: Build pinned formal project
         uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9 # v1
+        # Build one module at a time. Several modules each need 4 to 10 GiB
+        # (TransposeX86WholeDecoder, X86NatShadow, X86GoR51MulReflective), and
+        # Lake otherwise runs them together, which exceeds a 16 GiB runner when
+        # nothing is cached.
+        env:
+          LEAN_NUM_THREADS: "1"
         with:
           lake-package-directory: formal/lean
 
@@ -96,7 +102,7 @@ jobs:
         run: >-
           make CC=clang
           CFLAGS='-O2 -g -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror'
-          RUNNER="$SDE64 -icx --"
+          RUNNER=tools/run_under_sde.sh
           test-native
       - name: Run a short libFuzzer smoke over the committed corpus
         run: |
@@ -126,4 +132,9 @@ jobs:
       - name: Run the native suite with ASan and UBSan
         env:
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
-        run: make CC=clang RUNNER="$SDE64 -icx --" test-sanitize
+          # LeakSanitizer stops the process with ptrace at exit, which is
+          # unreliable under an instrumenting tracer such as SDE. Address and
+          # undefined-behavior checks stay on; `make test-sanitize` on native
+          # IFMA hardware also checks for leaks.
+          ASAN_OPTIONS: detect_leaks=0
+        run: make CC=clang RUNNER=tools/run_under_sde.sh test-sanitize
